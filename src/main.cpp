@@ -7,6 +7,27 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <pthread.h>
+#include <semaphore.h>
+
+void* pong (void* arg)
+{
+  int client_fd= (int)(long)arg;
+  char buffer[1024];
+    while (true)
+    { 
+      int bytes_received=recv(client_fd,buffer,sizeof(buffer),0);
+      if (bytes_received<=0)
+      {
+        break;
+      }
+      const char * response = "+PONG\r\n";
+      send(client_fd, response, strlen(response), 0);
+    }
+  close(client_fd);
+
+  return NULL;
+} 
 
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
@@ -43,6 +64,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   
+
   struct sockaddr_in client_addr;
   int client_addr_len = sizeof(client_addr);
   std::cout << "Waiting for a client to connect...\n";
@@ -52,29 +74,24 @@ int main(int argc, char **argv) {
 
   // Uncomment the code below to pass the first stage
   // 
-  int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-  if (client_fd < 0) {
-    std::cerr << "Failed to accept client connection\n";
-    return 1;
-  }
 
-  std::cout << "Client connected\n";
-
-  char buffer[1024];
-  while (true)
-  { 
-    int bytes_received=recv(client_fd,buffer,sizeof(buffer),0);
-    if (bytes_received<=0)
-    {
-      break;
-    }
-    const char * response = "+PONG\r\n";
-    send(client_fd, response, strlen(response), 0);
-  }
   
+  while (true)
+  {
+    int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+    if (client_fd < 0) {
+      std::cerr << "Failed to accept client connection\n";
+      return 1;
+    }
+
+    std::cout << "Client connected\n";
+
+    pthread_t thread_id;
+    pthread_create(&thread_id, NULL, pong, (void*)(long)client_fd);
+  }
+
   // 
   close(server_fd);
-  close(client_fd);
 
   return 0;
 }
